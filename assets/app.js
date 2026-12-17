@@ -28,6 +28,7 @@
     q: D.meta.latest,
     radarBucket: "ALL",
     hkTab: "us",
+    themeTab: "china",
     targetFilter: { tier: "A", type: "active", minPeers: 1, bucket: "ALL", kw: "" },
     targetLimit: 60,
     firmFilter: { kw: "", type: "ALL", hold: "ALL", action: "ALL", sort: "sector_value" },
@@ -98,6 +99,8 @@
     state.route = ROUTES[r] ? r : "dashboard";
     const ht = params.get("hktab");
     if (ht === "hk" || ht === "us") state.hkTab = ht;
+    const tht = params.get("themetab");
+    if (tht && D.theme_shifts && D.theme_shifts.themes && D.theme_shifts.themes.some(t => t.key === tht)) state.themeTab = tht;
     $$("#nav a, #mobileNav a").forEach(a => a.classList.toggle("on", a.dataset.route === state.route));
     $("#pageTitle").textContent = ROUTES[state.route].title;
     $("#pageSub").textContent = ROUTES[state.route].sub();
@@ -190,8 +193,42 @@
       '<div class="kpi" style="box-shadow:none"><div class="label">券商 / 银行</div><div class="val" style="font-size:19px">' + fmtUsd(vs.broker) + '</div><div class="delta">' + fmtPct(vs.broker / tot, 0) + '</div></div>' +
       '</div><div class="hint" style="margin-top:8px">被动/指数机构的增减多为指数调整驱动，Targeting 名单已将其剔除；券商/银行自营与做市仓位亦已在名单中降低权重。</div></div>';
 
-    return execSummary() + '<div class="wb-only" style="display:flex;flex-direction:column;gap:16px">' +
+    return execSummary() + '<div class="wb-only" style="display:flex;flex-direction:column;gap:16px">' + themeShiftCard() +
       kpis + '<div class="grid-2">' + flowCard + targetCard + '</div>' + '<div class="grid-2">' + alertCard + '<div style="display:flex;flex-direction:column;gap:16px">' + splitCard + '</div></div></div>';
+  }
+
+  function themeShiftCard() {
+    const T = D.theme_shifts; if (!T || !T.themes || !T.themes.length) return "";
+    const cur = T.themes.find(t => t.key === state.themeTab) || T.themes[0];
+    const L = D.meta.latest, pq = prevOf(L);
+    const tiles = T.themes.map(t => {
+      const on = t.key === cur.key, up = isNum(t.delta_value) && t.delta_value >= 0;
+      return '<div class="theme-tile' + (on ? " on" : "") + '" data-theme-tab="' + t.key + '" role="button" tabindex="0">' +
+        '<div class="tt-head"><b>' + esc(t.name) + '</b><span class="chip ' + (on ? "blue" : "gray") + '">' + (on ? "当前查看" : "点击切换") + '</span></div>' +
+        '<div class="tt-val">' + fmtUsd(t.value) + ' <span class="' + (up ? "up" : "down") + '">' + (isNum(t.pct) ? (t.pct >= 0 ? "+" : "") + t.pct.toFixed(1) + "%" : "–") + '</span></div>' +
+        '<div class="tt-sub">环比 ' + (isNum(t.delta_value) ? fmtUsdSigned(t.delta_value) : "–") + ' · ' + fmtNum(t.holders) + ' 家持有</div>' +
+        '<div class="tt-acts"><span class="chip new">新进 ' + t.new + '</span><span class="chip add">加仓 ' + t.add + '</span><span class="chip trim">减持 ' + t.trim + '</span><span class="chip exit">清仓 ' + t.exit + '</span></div>' +
+        '<div class="tt-drive"><b>主要增持</b> ' + ((t.top_buys || []).slice(0, 3).map(x => esc(x.t) + ' ' + fmtUsdSigned(x.dv)).join("、") || "–") + '<br><b>主要减持</b> ' + ((t.top_sells || []).slice(0, 3).map(x => esc(x.t) + ' ' + fmtUsdSigned(x.dv)).join("、") || "–") + '</div></div>';
+    }).join("");
+    const movers = (T.movers && T.movers[cur.key]) || [];
+    let rows = "";
+    movers.forEach(m => {
+      const up = m.dw >= 0;
+      const buys = (m.buys || []).map(x => '<span class="tick-chip" title="' + esc(fmtUsdSigned(x.dv)) + '">+' + esc(x.t) + '</span>').join("");
+      const sells = (m.sells || []).map(x => '<span class="tick-chip sell" title="' + esc(fmtUsdSigned(x.dv)) + '">−' + esc(x.t) + '</span>').join("");
+      rows += '<tr class="click" data-open-firm="' + m.cik + '"><td><div class="firm-cell">' + esc(m.name) + '</div></td>' +
+        '<td class="num">' + fmtWeight(m.w2) + ' → ' + fmtWeight(m.w3) + '</td>' +
+        '<td class="num"><span class="' + (up ? "up" : "down") + '" style="font-weight:700">' + (m.dw >= 0 ? "+" : "") + m.dw.toFixed(2) + ' pct</span></td>' +
+        '<td class="num">' + fmtUsdSigned(m.dv) + '</td>' +
+        '<td>' + (buys || '<span style="color:var(--muted)">–</span>') + '</td>' +
+        '<td>' + (sells || '<span style="color:var(--muted)">–</span>') + '</td></tr>';
+    });
+    return '<div class="card theme-card" id="themeCard"><div class="card-head"><div class="card-title">主要机构投资重心变化 · 13F 全组合口径（' + esc(L) + (pq ? " vs " + esc(pq) : "") + '）<span class="chip blue" style="margin-left:6px">最新季</span></div>' +
+      '<div class="card-note">中概股 / 新兴市场 / 互联网企业 · 点击主题卡切换 · 主题为关键词启发式归类且可重叠</div></div>' +
+      '<div class="theme-tiles">' + tiles + '</div>' +
+      '<div class="d-sec" style="margin-top:14px"><h3>主要机构 · ' + esc(cur.name) + '权重变化 Top ' + movers.length + '（' + esc(cur.desc) + '）</h3>' +
+      (movers.length ? '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>机构</th><th class="num">主题权重 ' + esc(pq || "") + ' → ' + esc(L) + '</th><th class="num">Δ 权重</th><th class="num">Δ 市值</th><th>主要增持</th><th>主要减持</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="empty">暂无符合条件的主要机构</div>') +
+      '</div><div class="hint" style="margin-top:8px">' + esc(T.note || "") + '</div></div>';
   }
 
   // ---------- Sector Radar ----------
@@ -722,6 +759,10 @@
       hkLine += "CCASS " + (HK.meta.ccass && HK.meta.ccass.has_files ? "已导入" : "未导入（合规限制）") + "。";
       lines.push(hkLine);
     }
+    if (D.theme_shifts && D.theme_shifts.themes && D.theme_shifts.themes.length) {
+      const tb = D.theme_shifts.themes.map(t => t.name + " " + fmtUsdSigned(t.delta_value) + "（" + (isNum(t.pct) ? (t.pct >= 0 ? "+" : "") + t.pct.toFixed(1) + "%" : "–") + "；加码 " + (t.new + t.add) + " / 减码 " + (t.trim + t.exit) + " 家）").join("、");
+      lines.push("投资重心（13F 全组合口径，主题可重叠）：" + tb + "。");
+    }
     const ev = evaluateMarks();
     return {
       L, lines,
@@ -998,6 +1039,7 @@
     $$("[data-open-hk]", v).forEach(el => el.addEventListener("click", () => openHkTicker(el.dataset.openHk)));
     $$("[data-hktab]", v).forEach(el => el.addEventListener("click", () => { state.hkTab = el.dataset.hktab; render(); }));
     $$("#radarTabs .tab", v).forEach(el => el.addEventListener("click", () => { state.radarBucket = el.dataset.bucket; render(); }));
+    $$("[data-theme-tab]", v).forEach(el => el.addEventListener("click", () => { state.themeTab = el.dataset.themeTab; render(); }));
 
     const tf = (id, handler) => { const el = $("#" + id, v); if (el) el.addEventListener("change", handler); };
     tf("tfTier", e => { state.targetFilter.tier = e.target.value; state.targetLimit = 60; render(); });
