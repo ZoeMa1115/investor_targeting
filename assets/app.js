@@ -539,9 +539,9 @@
         rows += '<tr><td><b>' + esc(t) + '</b><div style="font-size:11.5px;color:var(--muted)">' + esc(u.cn) + '</div></td><td>' + bucketChip(u.bucket) + '</td>' +
           '<td class="num">' + fmtUsd(hd.v) + '</td><td class="num">' + fmtNum(hd.base_sh) + '</td>' +
           '<td class="num">' + fmtWeight(m.total_value > 0 ? hd.v / m.total_value : null) + '</td>' +
-          '<td>' + actChip(act) + '</td><td class="num">' + (hd.opt_v > 0 ? fmtUsd(hd.opt_v) : '–') + '</td></tr>';
+          '<td>' + actChip(act) + '</td></tr>';
       });
-      h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>标的</th><th>板块</th><th class="num">市值</th><th class="num">股数</th><th class="num">组合权重</th><th>环比动作</th><th class="num">期权市值</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+      h += '<div class="tbl-wrap"><table class="tbl"><thead><tr><th>标的</th><th>板块</th><th class="num">市值</th><th class="num">股数</th><th class="num">组合权重</th><th>环比动作</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
     } else if (m) {
       h += '<div class="hint">该季无 sector 持仓。</div>';
     }
@@ -566,9 +566,9 @@
     holders.forEach(x => {
       const w = x.m.total_value > 0 ? x.hd.v / x.m.total_value : null;
       rows += '<tr class="click" data-open-firm="' + x.f.cik + '"><td><div class="firm-cell">' + esc(x.f.name) + '</div></td><td>' + firmTypeChip(x.f.type, x.f.type_cn) + '</td>' +
-        '<td class="num">' + fmtUsd(x.hd.v) + '</td><td class="num">' + fmtNum(x.hd.base_sh) + '</td><td class="num">' + fmtWeight(w) + '</td><td>' + actChip(x.act) + '</td><td class="num">' + (x.hd.opt_v > 0 ? fmtUsd(x.hd.opt_v) : '–') + '</td></tr>';
+        '<td class="num">' + fmtUsd(x.hd.v) + '</td><td class="num">' + fmtNum(x.hd.base_sh) + '</td><td class="num">' + fmtWeight(w) + '</td><td>' + actChip(x.act) + '</td></tr>';
     });
-    h += '<div class="d-sec"><h3>持有机构（' + holders.length + ' 家，按市值排序）</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>机构</th><th>类型</th><th class="num">持仓市值</th><th class="num">股数</th><th class="num">占其组合</th><th>环比动作</th><th class="num">期权市值</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
+    h += '<div class="d-sec"><h3>持有机构（' + holders.length + ' 家，按市值排序）</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>机构</th><th>类型</th><th class="num">持仓市值</th><th class="num">股数</th><th class="num">占其组合</th><th>环比动作</th></tr></thead><tbody>' + rows + '</tbody></table></div></div>';
     openDrawer(h);
   }
 
