@@ -185,13 +185,14 @@
 
     // small bucket split
     const vs = Q.value_split || {};
-    const tot = (vs.active || 0) + (vs.passive || 0) + (vs.broker || 0) || 1;
-    const splitCard = '<div class="card"><div class="card-head"><div class="card-title">Sector 持仓市值 · 机构类型拆分</div><div class="card-note">启发式分类</div></div>' +
-      '<div class="kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">' +
-      '<div class="kpi" style="box-shadow:none"><div class="label">主动机构</div><div class="val" style="font-size:19px">' + fmtUsd(vs.active) + '</div><div class="delta">' + fmtPct(vs.active / tot, 0) + '</div></div>' +
-      '<div class="kpi" style="box-shadow:none"><div class="label">被动 / 指数</div><div class="val" style="font-size:19px">' + fmtUsd(vs.passive) + '</div><div class="delta">' + fmtPct(vs.passive / tot, 0) + '</div></div>' +
-      '<div class="kpi" style="box-shadow:none"><div class="label">券商 / 银行</div><div class="val" style="font-size:19px">' + fmtUsd(vs.broker) + '</div><div class="delta">' + fmtPct(vs.broker / tot, 0) + '</div></div>' +
-      '</div><div class="hint" style="margin-top:8px">被动/指数机构的增减多为指数调整驱动，Targeting 名单已将其剔除；券商/银行自营与做市仓位亦已在名单中降低权重。</div></div>';
+    const tot = (vs.active || 0) + (vs.passive || 0) + (vs.broker || 0) + (vs.wealth || 0) || 1;
+    const splitCard = '<div class="card"><div class="card-head"><div class="card-title">Sector 持仓市值 · 机构类型拆分</div><div class="card-note">启发式分类 · 四类合计 = Sector 市值</div></div>' +
+      '<div class="kpis" style="grid-template-columns:repeat(4,minmax(0,1fr))">' +
+      '<div class="kpi" style="box-shadow:none"><div class="label">主动机构</div><div class="val" style="font-size:18px">' + fmtUsd(vs.active) + '</div><div class="delta">' + fmtPct(vs.active / tot, 0) + '</div></div>' +
+      '<div class="kpi" style="box-shadow:none"><div class="label">被动 / 指数</div><div class="val" style="font-size:18px">' + fmtUsd(vs.passive) + '</div><div class="delta">' + fmtPct(vs.passive / tot, 0) + '</div></div>' +
+      '<div class="kpi" style="box-shadow:none"><div class="label">券商 / 银行</div><div class="val" style="font-size:18px">' + fmtUsd(vs.broker) + '</div><div class="delta">' + fmtPct(vs.broker / tot, 0) + '</div></div>' +
+      '<div class="kpi" style="box-shadow:none"><div class="label">财富 / 顾问</div><div class="val" style="font-size:18px">' + fmtUsd(vs.wealth) + '</div><div class="delta">' + fmtPct(vs.wealth / tot, 0) + '</div></div>' +
+      '</div><div class="hint" style="margin-top:8px">被动/指数机构的增减多为指数调整驱动，Targeting 名单已将其剔除；券商/银行自营与做市、财富/顾问模型组合仓位亦已在名单中降低权重。</div></div>';
 
     return execSummary() + '<div class="wb-only" style="display:flex;flex-direction:column;gap:16px">' + themeShiftCard() +
       kpis + '<div class="grid-2">' + flowCard + targetCard + '</div>' + '<div class="grid-2">' + alertCard + '<div style="display:flex;flex-direction:column;gap:16px">' + splitCard + '</div></div></div>';
