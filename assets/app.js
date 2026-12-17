@@ -104,7 +104,10 @@
     $$("#nav a, #mobileNav a").forEach(a => a.classList.toggle("on", a.dataset.route === state.route));
     $("#pageTitle").textContent = ROUTES[state.route].title;
     $("#pageSub").textContent = ROUTES[state.route].sub();
+    const brief = params.get("brief");
+    if (!brief) document.body.classList.remove("printing-brief");
     render();
+    if (brief) prepareBrief();
     const of = params.get("open");
     if (of && FIRM_BY_CIK[of]) openFirm(of);
     const ot = params.get("ticker");
@@ -779,7 +782,7 @@
   function execSummary() {
     const m = briefModel(), tk = m.talked;
     let h = '<div class="card exec" id="execSummary"><div class="exec-top"><h2>执行摘要 <span class="exec-time">' + esc(D.meta.latest) + ' · 生成 ' + esc(D.meta.generated_at) + '</span></h2>' +
-      '<div style="display:flex;gap:8px" class="no-print"><button class="btn" id="briefCopy">复制简报文本</button><button class="btn primary" id="briefPrint">打印简报</button></div></div>';
+      '<div style="display:flex;gap:8px" class="no-print"><button class="btn" id="briefCopy">复制简报文本</button><button class="btn primary" id="briefPrint" title="生成 1–2 页 A4 核心简报（观点 + 行业资本动向 + 重点信号），在打印对话框选择「另存为 PDF」">导出 PDF 简报</button></div></div>';
     h += '<ul class="exec-lines">' + m.lines.map(x => '<li>' + esc(x) + '</li>').join("") + '</ul>';
     h += '<div class="exec-tiles">' + m.tiles.map(t => '<div class="exec-tile"><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="s">' + esc(t.s) + '</div></div>').join("") + '</div>';
     h += '<div class="exec-foot">' + (tk
@@ -788,20 +791,183 @@
       '<div class="hint">只放本季会变动的核心数 · 口径与限制见「数据与口径」</div></div></div>';
     return h;
   }
+  function shortFirm(n) {
+    let s = String(n || "").replace(/\s+/g, " ").trim();
+    const SUF = /(?:,?\s+(?:inc\.?|llc|l\.?p\.?|ltd\.?|limited|corp\.?|corporation|co\.?|company|companies|plc|n\.a\.|s\.a\.|b\.v\.|pte\.?|gmbh|sarl|ag|sa|trust|group|holdings?|partners?|management|advisors?|advisory|capital|asset|investments?|investment|hong kong|\(.*\)))$/i;
+    for (let k = 0; k < 6; k++) {
+      const t = s.replace(SUF, "").replace(/[\s,&]+$/, "").trim();
+      if (t === s || t.length < 4) break;
+      s = t;
+    }
+    return s.length > 24 ? s.slice(0, 23) + "…" : s;
+  }
+  function briefAlertHead(txt) { return String(txt || "").split(/[（，：]/)[0].replace(/\s+/g, " ").trim(); }
+  function joinBuySell(t) {
+    const b = (t.top_buys || []).slice(0, 2).map(x => x.t + " " + fmtUsdSigned(x.dv)).join("、");
+    const s = (t.top_sells || []).slice(0, 2).map(x => x.t + " " + fmtUsdSigned(x.dv)).join("、");
+    return "增持集中在 " + (b || "–") + "，减持集中在 " + (s || "–") + "（新进 " + t.new + " / 加仓 " + t.add + " 家 vs 减持 " + t.trim + " / 清仓 " + t.exit + " 家）";
+  }
+  // 核心结论 / 观点输出：基于当季数据的规则化解读（干货，非口径说明）
+  function buildBriefViews() {
+    const L = D.meta.latest, pq = prevOf(L), Q = D.quarters[L], P = pq ? D.quarters[pq] : null;
+    const t = Q.per_ticker["TCOM"], pt = P ? P.per_ticker["TCOM"] : null;
+    const valPct = P && P.sector_value > 0 ? (Q.sector_value / P.sector_value - 1) * 100 : null;
+    const tH = P ? Q.holders_tcom - P.holders_tcom : null;
+    const views = [];
+    const tAlerts = D.alerts.filter(a => /TCOM/.test(a.text));
+    const tAdd = tAlerts.find(a => a.tone === "positive" || a.key === "new"), tCut = tAlerts.find(a => a.tone === "negative" || a.key === "tcom_exit");
+    const addN = t.new + t.add, cutN = t.trim + t.exit;
+    views.push({
+      tag: "仓位",
+      text: "13F 口径（" + L + "）：Sector 总持仓 " + fmtUsd(Q.sector_value) + "（环比 " + (valPct != null ? (valPct >= 0 ? "+" : "") + valPct.toFixed(1) + "%" : "–") + "）；TCOM " + fmtUsd(t.value) + "（" + fmtUsdSigned(t.delta_value) + "），" + fmtNum(t.holders) + " 家持有（" + (tH != null ? (tH > 0 ? "+" : "") + tH : "–") + " 家），新进 " + t.new + " / 加仓 " + t.add + " vs 减持 " + t.trim + " / 清仓 " + t.exit + "——" +
+        (addN >= cutN ? "边际加仓家数多于减仓，筹码趋于扩散" : "边际减仓家数多于加仓，筹码趋于集中") +
+        "；最大边际买盘：" + (tAdd ? shortFirm(tAdd.firm) + " " + briefAlertHead(tAdd.text) : "–") + "，最大边际卖盘：" + (tCut ? shortFirm(tCut.firm) + " " + briefAlertHead(tCut.text) : "–") + "。"
+    });
+    const T = D.theme_shifts;
+    if (T && T.themes && T.themes.length) {
+      const th = {}; T.themes.forEach(x => th[x.key] = x);
+      const mvLabel = m => shortFirm(m.name) + " " + fmtWeight(m.w2) + "→" + fmtWeight(m.w3) + (m.buys && m.buys.length ? "（+" + m.buys.map(b => b.t).join("+") + "）" : (m.sells && m.sells.length ? "（−" + m.sells.map(s => s.t).join("−") + "）" : ""));
+      const pick = (k, n) => ((T.movers || {})[k] || []).slice(0, n);
+      if (th.china && th.em && th.internet) {
+        views.push({
+          tag: "资本重心",
+          text: "资本重心迁移（13F 全组合）：中概股 " + fmtUsd(th.china.value) + "（" + (th.china.pct >= 0 ? "+" : "") + th.china.pct.toFixed(1) + "%），" + joinBuySell(th.china) + "；互联网平台 " + fmtUsd(th.internet.value) + "（" + (th.internet.pct >= 0 ? "+" : "") + th.internet.pct.toFixed(1) + "%），" + joinBuySell(th.internet) + "；新兴市场 " + fmtUsd(th.em.value) + "（" + (th.em.pct >= 0 ? "+" : "") + th.em.pct.toFixed(1) + "%），" + joinBuySell(th.em) + "。"
+        });
+        views.push({
+          tag: "机构调仓",
+          text: "谁在调仓（主动大机构，按主题权重变动）：中概股 — " + pick("china", 2).map(mvLabel).join("；") + "。新兴市场 — " + pick("em", 2).map(mvLabel).join("；") + "。互联网 — " + pick("internet", 2).map(mvLabel).join("；") + "。"
+        });
+      }
+    }
+    if (HK) {
+      const hkN = HK_ORDER.reduce((s, c) => { const x = hsec(c); return s + (x ? x.di_notice_count : 0); }, 0);
+      const parts = [];
+      HK_ORDER.forEach(c => {
+        const s = hsec(c); if (!s) return;
+        if (!s.di_notices.length) { parts.push(c + " " + s.name + " 近 12 个月无 ≥5% 披露通知"); return; }
+        const n = s.di_notices[0];
+        if (c === "09961") {
+          const h = (s.di_holders || [])[0] || {};
+          const hist = h.history || [];
+          const ups = hist.filter(x => x.direction === "up").length, downs = hist.filter(x => x.direction === "down" || x.direction === "exit").length;
+          const first = hist.length ? hist[hist.length - 1] : null;
+          parts.push("09961 " + shortHolder(n.shareholder) + " 近 12 个月 " + downs + " 减 " + ups + " 增，" + (first && isNum(first.before_pct) ? first.before_pct.toFixed(2) + "%→" : "") + fmtPctNum(h.pct_after) + (n.direction === "exit" ? "，已退出 5% 以上披露名单" : "，" + dirShort(n)));
+        } else {
+          parts.push(c + " " + s.name + " 最新 " + shortHolder(n.shareholder) + " " + dirShort(n) + "（" + n.event_date + "）");
+        }
+      });
+      views.push({ tag: "港股", text: "港股披露（近 12 个月 DI 通知共 " + hkN + " 条）：" + parts.join("；") + "。CCASS " + (HK.meta.ccass && HK.meta.ccass.has_files ? "已导入" : "未导入（HKEX 使用条款限制，不自动抓取）") + "。" });
+    }
+    const ev = evaluateMarks();
+    if (ev.count) {
+      const c = ev.counts;
+      views.push({ tag: "已聊", text: "已聊回看：已聊 " + c.n + " 家/主体——新进/加仓 " + (c.add || 0) + "、减持/清仓 " + (c.cut || 0) + "、新披露信号 " + (c.signal || 0) + "、无重大变化 " + (c.flat || 0) + "、待新披露 " + (c.pending || 0) + (c.di ? "、DI 新披露 " + c.di : "") + "（逐家明细见 PDF 第 2 页）。" });
+    }
+    return views;
+  }
+  function buildBriefActions() {
+    const out = [];
+    const tAlerts = D.alerts.filter(a => /TCOM/.test(a.text));
+    const adds = tAlerts.filter(a => a.tone === "positive").slice(0, 2).map(a => shortFirm(a.firm) + "（" + briefAlertHead(a.text) + "）");
+    const cuts = tAlerts.filter(a => a.tone === "negative").slice(0, 1).map(a => shortFirm(a.firm) + "（" + briefAlertHead(a.text) + "）");
+    if (adds.length || cuts.length) {
+      out.push("TCOM 筹码：优先对接边际买盘 —— " + (adds.join("、") || "–") + "；同时跟踪大额卖盘 —— " + (cuts.join("、") || "–") + " 下季是否延续。");
+    }
+    const T = D.theme_shifts;
+    if (T && T.themes && T.themes.length) {
+      const th = {}; T.themes.forEach(x => th[x.key] = x);
+      if (th.china && th.internet && th.em) {
+        const tb = (th.china.top_buys || [])[0]; const ts = (th.china.top_sells || []).slice(0, 2).map(x => x.t).join("/");
+        out.push("主题配置：中概股 " + (th.china.pct >= 0 ? "+" : "") + th.china.pct.toFixed(1) + "%" + (tb ? "（" + tb.t + " 获净增持 " + fmtUsdSigned(tb.dv) + " 领衔，但 " + (ts || "部分龙头") + " 遭减持，结构分化）" : "") +
+          "；互联网平台 " + (th.internet.pct >= 0 ? "+" : "") + th.internet.pct.toFixed(1) + "% 继续加码（META/AMZN 领衔、GOOGL 遭大额减持" + (th.internet.top_sells && th.internet.top_sells[0] ? " " + fmtUsdSigned(th.internet.top_sells[0].dv) : "") + "）" +
+          "；新兴市场 " + th.em.pct.toFixed(1) + "% 遭减持" + (th.em.top_sells && th.em.top_sells[0] ? "（" + th.em.top_sells[0].t + " " + fmtUsdSigned(th.em.top_sells[0].dv) + " 为主）" : "") + "——沟通中可突出携程「中概 + 出行消费 + 全球化」的差异化定位。");
+      }
+    }
+    if (HK) {
+      const s99 = hsec("09961"), h99 = s99 && (s99.di_holders || [])[0];
+      const s78 = hsec("00780"), n78 = s78 && s78.di_notices && s78.di_notices[0];
+      let line = "港股披露：";
+      if (h99) line += "09961 唯一披露股东 " + shortFirm(h99.name) + " 已降至 " + fmtPctNum(h99.pct_after) + "（" + (h99.last_event_date || "–") + "）" + (h99.status === "exited" ? "、退出 5% 以上名单" : "") + "，后续以其 13F 申报主体（Capital World / Capital Research 系）作为先行跟踪指标";
+      if (n78) line += "；00780 同程最新 " + shortHolder(n78.shareholder) + " " + dirShort(n78) + "（" + n78.event_date + "），大型机构对 OTA 板块关注度上升";
+      out.push(line + "。");
+    }
+    out.push("下一步：将 Q3 新进 / 加仓 TCOM 的主动机构纳入下季路演优先名单；Q4 13F（2027 年 2 月中旬披露）后，用「已聊回看」复盘本季已沟通机构的持仓变化。");
+    return out;
+  }
+  function buildPrintBriefHtml() {
+    const m = briefModel(), views = buildBriefViews(), T = D.theme_shifts;
+    const L = D.meta.latest, pq = prevOf(L);
+    let h = '<div class="pb-head"><div><div class="pb-title">Trip.com IR · 投资者持仓与资本动向简报</div>' +
+      '<div class="pb-sub">13F 最新季 ' + esc(L) + '（报告期 ' + esc(D.meta.quarter_periods[L]) + '）' + (HK ? ' · 港股 DI 截至 ' + esc(HK.meta.window_end) : '') + ' · 生成 ' + esc(D.meta.generated_at) + '</div></div>' +
+      '<div class="pb-badge">公开数据版 · 仅供参考</div></div>';
+    h += '<div class="pb-sec"><div class="pb-h">一、核心结论与观点</div><ul class="pb-views">' + views.map(v => '<li><b>' + esc(v.tag) + '</b>' + esc(v.text) + '</li>').join("") + '</ul></div>';
+    h += '<div class="pb-tiles">' + m.tiles.map(t => '<div class="pb-tile"><div class="l">' + esc(t.l) + '</div><div class="v">' + esc(t.v) + '</div><div class="s">' + esc(t.s) + '</div></div>').join("") + '</div>';
+    if (T && T.themes && T.themes.length) {
+      h += '<div class="pb-sec"><div class="pb-h">二、行业资本动向 · 主题持仓与边际变化（' + esc(L) + ' vs ' + esc(pq || "") + '）</div><div class="pb-themes">' +
+        T.themes.map(t => '<div class="pb-theme"><div class="tth"><b>' + esc(t.name) + '</b><span class="' + (t.delta_value >= 0 ? "up" : "down") + '">' + fmtUsdSigned(t.delta_value) + ' / ' + (t.pct >= 0 ? "+" : "") + t.pct.toFixed(1) + '%</span></div>' +
+          '<div class="ttv">' + fmtUsd(t.value) + ' · ' + fmtNum(t.holders) + ' 家持有</div>' +
+          '<div class="ttl"><b>增持</b> ' + ((t.top_buys || []).slice(0, 3).map(x => esc(x.t) + ' ' + fmtUsdSigned(x.dv)).join("、") || "–") + '</div>' +
+          '<div class="ttl"><b>减持</b> ' + ((t.top_sells || []).slice(0, 3).map(x => esc(x.t) + ' ' + fmtUsdSigned(x.dv)).join("、") || "–") + '</div>' +
+          '<div class="ttl"><b>家数</b> 新进 ' + t.new + ' · 加仓 ' + t.add + ' · 减持 ' + t.trim + ' · 清仓 ' + t.exit + '</div></div>').join("") + '</div>';
+      let rows = "";
+      T.themes.forEach(t => ((T.movers || {})[t.key] || []).slice(0, 2).forEach(mv => {
+        const buys = (mv.buys || []).map(x => '+' + esc(x.t)).join(" ") || "–";
+        const sells = (mv.sells || []).map(x => '−' + esc(x.t)).join(" ") || "–";
+        rows += '<tr><td>' + esc(t.name) + '</td><td><b>' + esc(shortFirm(mv.name)) + '</b></td><td class="n">' + fmtWeight(mv.w2) + ' → ' + fmtWeight(mv.w3) + '</td><td class="n ' + (mv.dw >= 0 ? 'up' : 'down') + '">' + (mv.dw >= 0 ? '+' : '') + mv.dw.toFixed(2) + ' pct</td><td>' + buys + '</td><td>' + sells + '</td></tr>';
+      }));
+      h += '<div class="pb-subh">主要机构调仓（主动大机构 · 按主题权重变动，每主题 Top 2）</div><table class="pb-tbl"><thead><tr><th>主题</th><th>机构</th><th class="n">主题权重</th><th class="n">Δ权重</th><th>主要增持</th><th>主要减持</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    }
+    h += '<div class="pb-break"></div>';
+    h += '<div class="pb-sec"><div class="pb-h">三、13F 重点信号（' + esc(L) + ' vs ' + esc(pq || "") + ' · Top 10）</div><ul class="pb-signals">';
+    D.alerts.slice(0, 10).forEach(a => { h += '<li><span class="dot ' + esc(a.tone) + '"></span><b>' + esc(shortFirm(a.firm)) + '</b> ' + esc(a.text) + '</li>'; });
+    h += '</ul></div>';
+    if (HK) {
+      h += '<div class="pb-sec"><div class="pb-h">四、港股披露要点（SFC 权益披露 · 近 12 个月）</div><table class="pb-tbl"><thead><tr><th>代码</th><th>公司</th><th class="n">DI 通知</th><th>最新披露股东 / 动向</th><th class="n">最新比例</th><th class="n">事件日</th></tr></thead><tbody>';
+      HK_ORDER.forEach(c => {
+        const s = hsec(c); if (!s) return;
+        const n = s.di_notices[0];
+        h += '<tr><td><b>' + esc(c) + '.HK</b></td><td>' + esc(s.name) + '</td><td class="n">' + s.di_notice_count + '</td><td>' + (n ? esc(shortHolder(n.shareholder)) + ' · ' + esc(dirShort(n)) : '近 12 个月无 ≥5% 披露通知') + '</td><td class="n">' + (n ? fmtPctNum(n.after_pct) : '–') + '</td><td class="n">' + (n ? esc(n.event_date) : '–') + '</td></tr>';
+      });
+      h += '</tbody></table>';
+      const n99 = (hsec("09961") || {}).di_notices || [];
+      if (n99.length) h += '<div class="pb-note">09961 近 12 个月 ' + n99.length + ' 条披露（' + esc(shortHolder(n99[0].shareholder)) + '）：' + n99.slice(0, 7).map(n => esc((n.event_date || "").slice(5)) + ' ' + (isNum(n.before_pct) ? n.before_pct.toFixed(2) + '→' + n.after_pct.toFixed(2) + '%' : '–')).join('｜') + '</div>';
+      h += '</div>';
+    }
+    h += '<div class="pb-sec"><div class="pb-h">五、关注与行动建议（IR 视角）</div><ul class="pb-views pb-actions">' + buildBriefActions().map(x => '<li>' + esc(x) + '</li>').join("") + '</ul></div>';
+    const ev = evaluateMarks();
+    if (ev.count) {
+      h += '<div class="pb-sec"><div class="pb-h">六、已聊回看（' + ev.count + ' 家/主体）</div><table class="pb-tbl"><thead><tr><th>机构 / 主体</th><th>已聊日期</th><th>最新变化</th><th>详情</th></tr></thead><tbody>';
+      ev.items.slice(0, 10).forEach(x => { h += '<tr><td><b>' + esc(x.label) + '</b></td><td>' + esc(x.talked_on) + '</td><td>' + esc(x.ev.label) + '</td><td>' + esc((x.ev.detail || "").slice(0, 60)) + '</td></tr>'; });
+      h += '</tbody></table></div>';
+    }
+    h += '<div class="pb-foot">数据来源：SEC Form 13F 结构化数据集（2026 Q1–Q3 申报）、HKEXnews 披露权益近 12 个月通知。基于公开披露数据的规则化整理与推断，仅供信息参考，不构成投资建议；方法论、口径与限制详见网站「数据与口径」页。已聊标记仅保存在本机浏览器。</div>';
+    return h;
+  }
+  function prepareBrief() {
+    const el = $("#printBrief"); if (!el) return false;
+    el.innerHTML = buildPrintBriefHtml();
+    document.body.classList.add("printing-brief");
+    return true;
+  }
   function briefPlainText() {
-    const m = briefModel(), tk = m.talked;
-    const out = ["Trip.com IR · Executive Summary（13F " + D.meta.latest + "，生成 " + D.meta.generated_at + "）", ...m.lines.map((x, i) => (i + 1) + ". " + x)];
-    if (tk) out.push("已聊回看：已聊 " + tk.counts.n + " 家/主体，其中新进/加仓 " + (tk.counts.add || 0) + "、减持/清仓 " + (tk.counts.cut || 0) + "、新披露信号 " + (tk.counts.signal || 0) + "、无重大变化 " + (tk.counts.flat || 0) + "、待新披露 " + (tk.counts.pending || 0) + (tk.counts.di ? "、DI 新披露 " + tk.counts.di : "") + "。");
-    out.push("数据来源：SEC Form 13F 结构化数据集、HKEXnews 披露权益。公开披露数据，仅供信息参考，不构成任何投资建议。");
+    const m = briefModel(), tk = m.talked, views = buildBriefViews();
+    const out = ["Trip.com IR · 投资者持仓与资本动向简报（13F " + D.meta.latest + "，生成 " + D.meta.generated_at + "）", "", "一、核心结论与观点"];
+    views.forEach((v, i) => out.push((i + 1) + ". 【" + v.tag + "】" + v.text));
+    out.push("", "二、核心数字");
+    m.tiles.forEach(t => out.push("- " + t.l + "：" + t.v + "（" + t.s + "）"));
+    if (tk) out.push("", "三、已聊回看：已聊 " + tk.counts.n + " 家/主体，其中新进/加仓 " + (tk.counts.add || 0) + "、减持/清仓 " + (tk.counts.cut || 0) + "、新披露信号 " + (tk.counts.signal || 0) + "、无重大变化 " + (tk.counts.flat || 0) + "、待新披露 " + (tk.counts.pending || 0) + (tk.counts.di ? "、DI 新披露 " + tk.counts.di : "") + "。");
+    out.push("", "数据来源：SEC Form 13F 结构化数据集、HKEXnews 披露权益。基于公开披露数据的规则化整理，仅供信息参考，不构成投资建议。");
     return out.join("\n");
   }
   function printBrief() {
-    document.body.classList.add("printing-brief");
+    if (!prepareBrief()) { window.print(); return; }
+    const oldTitle = document.title;
+    document.title = "Trip.com IR Brief " + D.meta.latest;
     let cleaned = false;
-    const cleanup = () => { if (cleaned) return; cleaned = true; document.body.classList.remove("printing-brief"); };
+    const cleanup = () => { if (cleaned) return; cleaned = true; document.body.classList.remove("printing-brief"); document.title = oldTitle; };
     window.addEventListener("afterprint", cleanup, { once: true });
     window.print();
-    setTimeout(cleanup, 1500);
+    setTimeout(cleanup, 2500);
   }
   function fallbackCopy(txt, done) {
     try {

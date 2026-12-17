@@ -337,3 +337,54 @@ pre.code { background: #26374A; color: #DCE5EF; border-radius: 10px; padding: 12
 .tick-chip.sell { color: var(--rose); border-color: #EBD3D3; }
 @media (max-width: 1100px) { .theme-tiles { grid-template-columns: 1fr; } }
 @media print { .theme-tile { break-inside: avoid; } }
+
+/* ===== Printable 1–2 page PDF brief (exported via 导出 PDF 简报 / ?brief=1) ===== */
+.print-brief { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm 11mm; }
+  body.printing-brief { background: #fff !important; }
+  body.printing-brief .app, body.printing-brief #rail, body.printing-brief #railFab, body.printing-brief .mobile-nav,
+  body.printing-brief #toast, body.printing-brief .overlay, body.printing-brief .drawer { display: none !important; }
+  body.printing-brief #printBrief { display: block !important; font-size: 9.6pt; line-height: 1.42; color: #1f2a37; }
+  .pb-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #3E5B7C; padding-bottom: 5px; margin-bottom: 6px; }
+  .pb-title { font-size: 16pt; font-weight: 700; letter-spacing: .2px; }
+  .pb-sub { font-size: 8.2pt; color: #6E7D8F; margin-top: 2px; }
+  .pb-badge { font-size: 7.6pt; color: #3E5B7C; border: 1px solid #B9C8D8; border-radius: 999px; padding: 2px 7px; white-space: nowrap; }
+  .pb-sec { margin-top: 8px; }
+  .pb-h { font-size: 10.6pt; font-weight: 700; color: #2c4560; border-left: 3px solid #5B7A9D; padding-left: 6px; margin-bottom: 4px; }
+  .pb-views { margin: 0; padding: 0; list-style: none; }
+  .pb-views li { padding: 2.5px 0; font-size: 9.2pt; line-height: 1.45; break-inside: avoid; }
+  .pb-views li b { display: inline-block; background: #E9EFF6; color: #3E5B7C; border-radius: 4px; padding: 0 5px; margin-right: 5px; font-size: 8.2pt; font-weight: 600; }
+  .pb-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin: 7px 0 2px; }
+  .pb-tile { border: 1px solid #D8E0E9; border-radius: 5px; padding: 4px 6px; background: #F6F8FB; }
+  .pb-tile .l { font-size: 7.6pt; color: #6E7D8F; }
+  .pb-tile .v { font-size: 12.5pt; font-weight: 700; }
+  .pb-tile .s { font-size: 7.5pt; color: #6E7D8F; }
+  .pb-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .pb-theme { border: 1px solid #D8E0E9; border-radius: 5px; padding: 5px 7px; break-inside: avoid; }
+  .pb-theme .tth { display: flex; justify-content: space-between; align-items: baseline; font-size: 10pt; font-weight: 700; }
+  .pb-theme .tth .up { color: #2f6b52; font-size: 8.2pt; }
+  .pb-theme .tth .down { color: #9c4f4f; font-size: 8.2pt; }
+  .pb-theme .ttv { font-size: 8.8pt; font-weight: 600; margin: 2px 0; }
+  .pb-theme .ttl { font-size: 7.9pt; color: #3A4756; line-height: 1.4; }
+  .pb-theme .ttl b { color: #6E7D8F; font-weight: 600; }
+  .pb-subh { font-size: 8.4pt; color: #3E5B7C; font-weight: 700; margin: 6px 0 3px; }
+  .pb-tbl { width: 100%; border-collapse: collapse; font-size: 8.2pt; }
+  .pb-tbl th { text-align: left; color: #6E7D8F; font-weight: 600; border-bottom: 1px solid #C9D3DE; padding: 2.5px 3px; white-space: nowrap; }
+  .pb-tbl td { padding: 2.5px 3px; border-bottom: 1px solid #EBEFF4; vertical-align: top; }
+  .pb-tbl .n { text-align: right; white-space: nowrap; }
+  .pb-tbl .up { color: #2f6b52; font-weight: 700; }
+  .pb-tbl .down { color: #9c4f4f; font-weight: 700; }
+  .pb-signals { list-style: none; margin: 0; padding: 0; }
+  .pb-signals li { font-size: 8.6pt; line-height: 1.42; padding: 2px 0 2px 11px; position: relative; break-inside: avoid; border-bottom: 1px dotted #E3E8EF; }
+  .pb-signals .dot { position: absolute; left: 1px; top: 7px; width: 5px; height: 5px; border-radius: 50%; }
+  .pb-signals .dot.positive { background: #4E7C6A; } .pb-signals .dot.negative { background: #A66767; } .pb-signals .dot.info { background: #5B7A9D; }
+  .pb-note { font-size: 7.8pt; color: #6E7D8F; margin-top: 3px; line-height: 1.45; }
+  .pb-foot { margin-top: 10px; border-top: 1px solid #C9D3DE; padding-top: 4px; font-size: 7.4pt; color: #6E7D8F; line-height: 1.45; }
+  .pb-break { break-before: page; }
+}
+
+@media print {
+  .pb-actions li { font-size: 8.8pt; padding: 2px 0 2px 12px; position: relative; }
+  .pb-actions li:before { content: "▸"; position: absolute; left: 0; top: 2px; color: #5B7A9D; }
+}
