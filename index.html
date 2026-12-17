@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trip.com IR · Investor Targeting（公开数据版）</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Trip.com IR Investor Targeting — public-data edition. Based on SEC Form 13F and HKEX Disclosure of Interests; for information only, not investment advice.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark">T</div>
+      <div>
+        <div class="brand-title">Trip.com IR</div>
+        <div class="brand-sub">Investor Targeting · Public</div>
+      </div>
+    </div>
+    <nav class="nav" id="nav">
+      <a href="#/dashboard" data-route="dashboard"><span class="ico">◫</span>总览</a>
+      <a href="#/radar" data-route="radar"><span class="ico">◈</span>Sector Radar</a>
+      <a href="#/targets" data-route="targets"><span class="ico">◎</span>Targeting List</a>
+      <a href="#/firms" data-route="firms"><span class="ico">▤</span>机构库</a>
+      <a href="#/data" data-route="data"><span class="ico">⚙</span>数据与口径</a>
+    </nav>
+    <div class="side-foot">
+      <div class="pill" id="sideQuarter">—</div>
+      <div class="tiny" id="sideGen">—</div>
+      <div class="tiny">本地静态页 · 无外部请求</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h1 id="pageTitle">总览</h1>
+        <div class="sub" id="pageSub"></div>
+      </div>
+      <div class="tools">
+        <div class="search-wrap no-print">
+          <input id="globalSearch" type="search" placeholder="搜索机构 / 代码 / 披露股东　Ctrl+K" autocomplete="off" aria-label="全局搜索">
+          <div id="searchResults" class="search-results hidden" role="listbox"></div>
+        </div>
+        <label class="ctl no-print">季度
+          <select id="quarterSel"></select>
+        </label>
+      </div>
+    </header>
+    <section id="view" class="view"></section>
+  <footer class="pub-foot" id="pubFoot">
+<p><b>免责声明</b>：本页面仅基于公开披露信息（包括但不限于美国 SEC Form 13F 申报数据、香港交易所「披露权益」通知等）进行整理与规则化展示，仅供一般信息参考，<b>不构成任何投资建议、要约、招揽或推荐</b>，也不代表携程集团（Trip.com Group Limited）的官方立场、预测或披露。</p>
+<p><b>数据限制</b>：13F 数据存在季末后 45 天申报时滞，仅覆盖美国上市证券的多头与期权，不含空头及非美国上市持仓；港股披露权益仅覆盖 ≥5% 大股东及董事的须具报事件，不等于完整股东名册；市值、占比、排名、Targeting 名单及「方法论变化信号」均为基于公开数据的规则化推断，可能存在误差、遗漏或解析偏差，请以官方披露原文为准。</p>
+<p><b>本地功能</b>：页面不收集、不上传任何用户信息；「已聊回看 / 标记为已聊」数据仅保存在您当前浏览器的本地存储（localStorage）中。</p>
+<p>数据来源：SEC EDGAR（Form 13F 结构化数据集）· HKEXnews 披露权益（di.hkex.com.hk）。</p>
+</footer>
+  </main>
+</div>
+
+<aside id="rail" class="rail hidden" aria-label="已聊回看"></aside>
+<button id="railFab" class="rail-fab hidden no-print" aria-label="打开已聊回看">已聊回看 <span id="railCount">0</span></button>
+
+<nav class="mobile-nav no-print" id="mobileNav" aria-label="移动端导航">
+  <a href="#/dashboard" data-route="dashboard">总览</a>
+  <a href="#/radar" data-route="radar">Radar</a>
+  <a href="#/targets" data-route="targets">Targeting</a>
+  <a href="#/firms" data-route="firms">机构库</a>
+  <a href="#/data" data-route="data">口径</a>
+</nav>
+
+<div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+<div class="overlay hidden" id="overlay"></div>
+<aside class="drawer hidden" id="drawer" aria-hidden="true" role="dialog" aria-modal="true" aria-label="详情">
+  <button class="drawer-close" id="drawerClose" aria-label="关闭">×</button>
+  <div id="drawerBody"></div>
+</aside>
+
+<script src="data/sector-data.js"></script>
+<script src="data/hk-data.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
